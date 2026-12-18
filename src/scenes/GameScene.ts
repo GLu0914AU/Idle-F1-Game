@@ -82,6 +82,7 @@ export class GameScene extends Phaser.Scene {
 
   private teamText!: Phaser.GameObjects.Text;
   private moneyText!: Phaser.GameObjects.Text;
+  private shownMoney = -1;
   private wageText!: Phaser.GameObjects.Text;
   private gemText!: Phaser.GameObjects.Text;
   private rpText!: Phaser.GameObjects.Text;
@@ -530,6 +531,7 @@ export class GameScene extends Phaser.Scene {
       if (car.isPlayer && car.fault?.started && !car.fault.announced) {
         car.fault.announced = true;
         playSound('fail');
+        if (car.fault.dnf) this.cameras.main.shake(200, 0.006);
         this.floatText(W / 2, VIEW.y + 250, car.fault.dnf ? `${car.driver}: ENGINE FAILURE, OUT!` : `${car.driver}: BREAKDOWN!`, '#ff5a4a');
       }
     }
@@ -685,7 +687,10 @@ export class GameScene extends Phaser.Scene {
       const level = addText(this, x + 14, y + 26, '', 12, '#9aa7d0');
       addButton(this, x + 168 - 30, y + 5, 24, 20, 'i', () => this.openInfo(def.key), { size: 13, fill: 0x1d2745 });
       const button = addButton(this, x + 14, y + 47, 144, 22, '', () => {
+        const price = upgradeCost(def, this.state.upgrades[def.key] ?? 0);
         if (buyUpgrade(this.state, def)) {
+          this.floatText(x + 84, y + 40, `-$${formatNumber(price)}`, '#ffc933');
+          this.pulseMoney();
           playSound('buy');
           this.tutorial.notify('buy');
           this.applyRating();
@@ -748,7 +753,10 @@ export class GameScene extends Phaser.Scene {
   private renderEconomy() {
     const s = this.state;
     const rating = carRating(this.eff());
-    this.moneyText.setText(`$ ${formatNumber(s.money)}`);
+    // Ease the displayed cash toward the real value so spending and payouts roll rather than jump.
+    const gap = s.money - this.shownMoney;
+    this.shownMoney = this.shownMoney < 0 || Math.abs(gap) < 1 ? s.money : this.shownMoney + gap * 0.25;
+    this.moneyText.setText(`$ ${formatNumber(this.shownMoney)}`);
     const wages = totalPayroll(s);
     const owed = wagesOwed(s);
     this.wageText.setText(wages > 0 ? (owed > 0 ? `WAGES OWED\n$${formatNumber(owed)}` : `WAGES\n$${formatNumber(nextInstalment(s))}/race`) : '');
@@ -813,6 +821,8 @@ export class GameScene extends Phaser.Scene {
     }
     if (outcome.type === 'season-won') {
       this.confetti();
+      this.cameras.main.shake(300, 0.004);
+      this.pulseMoney();
       const title = outcome.oneTwo
         ? "DRIVERS' 1-2 + CONSTRUCTORS!\nSkipping 2 seasons"
         : outcome.constructors
@@ -897,9 +907,17 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private pulseMoney() {
+    this.tweens.killTweensOf(this.moneyText);
+    this.moneyText.setScale(1);
+    this.tweens.add({ targets: this.moneyText, scale: 1.18, duration: 90, yoyo: true, ease: 'Quad.easeOut' });
+  }
+
   private floatText(x: number, y: number, s: string, color: string) {
     const t = addText(this, x, y, s, 20, color).setOrigin(0.5).setDepth(50).setStroke('#000000', 4);
-    this.tweens.add({ targets: t, y: y - 40, alpha: 0, duration: 1200, onComplete: () => t.destroy() });
+    t.setScale(0.6);
+    this.tweens.add({ targets: t, scale: 1, duration: 140, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: t, y: y - 40, alpha: 0, delay: 200, duration: 1000, onComplete: () => t.destroy() });
   }
 
   private confetti() {
