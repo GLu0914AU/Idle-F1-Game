@@ -44,6 +44,7 @@ import { Point, Track, pointAt } from '../game/track';
 import { pickTrack } from '../game/tracks';
 import { PanelHost, BOOST_SECONDS, TABS } from '../ui/panels';
 import { askTeamName } from '../ui/teamName';
+import { showTitle } from '../ui/title';
 import { Tutorial } from '../ui/tutorial';
 import { restartTutorial } from '../game/tutorial';
 import { drawScenery, themeFor } from '../ui/scenery';
@@ -216,7 +217,9 @@ export class GameScene extends Phaser.Scene {
 
     this.time.addEvent({ delay: 5000, loop: true, callback: () => this.persist() });
     window.addEventListener('beforeunload', () => this.persist());
-    if (!this.state.teamNamed) void this.rename(false);
+    showTitle(this, () => {
+      if (!this.state.teamNamed) void this.rename(false);
+    });
   }
 
   // Saves are held back while away results are waiting, so a refresh can't lose them.

@@ -342,7 +342,10 @@ export class PanelHost {
 
   show(tab: TabName) {
     const changed = tab !== this.current;
+    const dir = TABS.indexOf(tab) > TABS.indexOf(this.current) ? 1 : -1;
     this.current = tab;
+    const overlays = [this.storeUi, this.autoUi, this.goalsUi, this.profileUi, this.recruit, this.engineerRecruit, this.developmentUi, this.staffUi, this.facilitiesUi];
+    const wasOpen = overlays.map((o) => o?.box.visible ?? false);
     if (changed) {
       this.recruitOpen = false;
       this.engineerOpen = false;
@@ -363,12 +366,18 @@ export class PanelHost {
     this.developmentUi?.box.setVisible(this.developmentOpen && tab === 'Team');
     this.staffUi?.box.setVisible(this.staffOpen && tab === 'Team');
     this.facilitiesUi?.box.setVisible(this.facilitiesOpen && tab === 'Team');
+    overlays.forEach((o, i) => {
+      if (!o || wasOpen[i] || !o.box.visible) return;
+      this.scene.tweens.killTweensOf(o.box);
+      o.box.setAlpha(0).setX(30);
+      this.scene.tweens.add({ targets: o.box, alpha: 1, x: 0, duration: 200, ease: 'Cubic.easeOut' });
+    });
     for (const [name, c] of this.panels) {
       c.setVisible(name === tab);
       if (name === tab && changed) {
         this.scene.tweens.killTweensOf(c);
-        c.setAlpha(0).setY(14);
-        this.scene.tweens.add({ targets: c, alpha: 1, y: 0, duration: 180, ease: 'Cubic.easeOut' });
+        c.setAlpha(0).setX(dir * 36);
+        this.scene.tweens.add({ targets: c, alpha: 1, x: 0, duration: 200, ease: 'Cubic.easeOut' });
       }
     }
   }
