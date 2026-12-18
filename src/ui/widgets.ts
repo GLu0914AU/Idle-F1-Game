@@ -20,6 +20,10 @@ export const resolveFill = (c: number): number => (c === COLORS.green ? THEME.te
 
 const isLight = (c: number): boolean => ((c >> 16) & 255) * 0.299 + ((c >> 8) & 255) * 0.587 + (c & 255) * 0.114 > 160;
 
+// Condensed display faces first; Impact is the fallback on most phones and desktops.
+export const DISPLAY_FONT = '"Bebas Neue", Oswald, Impact, "Arial Narrow", system-ui, sans-serif';
+export const BODY_FONT = 'system-ui, "Segoe UI", Roboto, sans-serif';
+
 export function addText(
   scene: Phaser.Scene,
   x: number,
@@ -29,8 +33,10 @@ export function addText(
   color = '#ffffff',
   parent?: Phaser.GameObjects.Container,
 ) {
-  const fontFamily = size >= 14 ? 'Impact, "Arial Narrow", system-ui, sans-serif' : 'system-ui, sans-serif';
+  const fontFamily = size >= 14 ? DISPLAY_FONT : BODY_FONT;
   const t = scene.add.text(x, y, s, { fontFamily, fontSize: `${size}px`, color, resolution: RES });
+  // A soft drop shadow lifts large headings off the dark panels.
+  if (size >= 20) t.setShadow(0, 2, '#000000', 4, false, true);
   parent?.add(t);
   return t;
 }
@@ -98,7 +104,15 @@ export function addButton(
 ): Button {
   const { fill = COLORS.accent, size = 14, parent } = opts;
   let enabled = true;
+  // Drop shadow under the button; it follows the button's visibility.
+  const shadow = scene.add.rectangle(x, y + 3, w, h, 0x000000, 0.35).setOrigin(0);
+  parent?.add(shadow);
   const rect = addBox(scene, x, y, w, h, resolveFill(fill), parent).setInteractive({ useHandCursor: true });
+  const setRectVisible = rect.setVisible.bind(rect);
+  rect.setVisible = (v: boolean) => {
+    shadow.setVisible(v);
+    return setRectVisible(v);
+  };
   const text = addText(scene, x + w / 2, y + h / 2, label, size, '#ffffff', parent).setOrigin(0.5).setAlign('center');
   rect.on('pointerdown', () => {
     if (!enabled) return;
